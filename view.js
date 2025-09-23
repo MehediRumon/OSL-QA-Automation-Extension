@@ -1112,7 +1112,15 @@ function generateStepFileCode(stepConfigurations, pageClassName) {
         // Count multi-select inputs
         const multiSelectCount = stepConfigurations.filter(config => config.inputType === 'multi_select').length;
         
-        const imports = `using UMS.UI.Test.BusinessModel.Helper;
+        const imports = `using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
+using TechTalk.SpecFlow;
+using UMS.UI.Test.BusinessModel.Helper;
 using UMS.UI.Test.ERP.Areas.Common;
 
 namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Steps
@@ -1150,6 +1158,24 @@ namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Steps
         }
 `;
         }
+
+        // Add helper method for file operations (demonstrates proper async file handling)
+        helperMethods += `
+        // Helper method for async file operations (when needed)
+        private async Task WriteTestResultToFileAsync(string fileName, string content)
+        {
+            try
+            {
+                var filePath = Path.Combine("TestResults", fileName);
+                Directory.CreateDirectory(Path.GetDirectoryName(filePath));
+                await File.WriteAllTextAsync(filePath, content);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error writing to file: {ex.Message}");
+            }
+        }
+`;
 
         let methods = '';
         
@@ -1623,8 +1649,26 @@ function downloadElementFile() {
         
         // Match the exact format shown in Locator Code section
         const content = locators.length
-            ? `public static class ${className} {\n${locators.map(l => '    ' + l).join('\n')}\n}`
-            : `public static class ${className} {\n    // No locators collected\n}`;
+            ? `using System;
+using OpenQA.Selenium;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Elements
+{
+    public static class ${className}
+    {
+${locators.map(l => '        ' + l).join('\n')}
+    }
+}`
+            : `using System;
+using OpenQA.Selenium;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Elements
+{
+    public static class ${className}
+    {
+        // No locators collected
+    }
+}`;
         
         downloadFile(`${className}.cs`, content);
     });
@@ -1639,8 +1683,44 @@ function downloadPageFile() {
         
         // Match the exact format shown in Method Code section (including the static class format)
         const content = methods.length
-            ? `public static class ${pageClassName}(IWebDriver driver) {\n    public IWebDriver Driver => driver;\n\n    public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;\n\n${methods.map(m => '    ' + m).join('\n')}\n}`
-            : `public static class ${pageClassName}(IWebDriver driver) {\n    public IWebDriver Driver => driver;\n\n    public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;\n\n    // No methods collected\n}`;
+            ? `using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenQA.Selenium;
+using UMS.UI.Test.ERP.Areas.YourMenugroup.Elements;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Pages
+{
+    public static class ${pageClassName}(IWebDriver driver)
+    {
+        public IWebDriver Driver => driver;
+
+        public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;
+
+${methods.map(m => '        ' + m).join('\n')}
+    }
+}`
+            : `using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenQA.Selenium;
+using UMS.UI.Test.ERP.Areas.YourMenugroup.Elements;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Pages
+{
+    public static class ${pageClassName}(IWebDriver driver)
+    {
+        public IWebDriver Driver => driver;
+
+        public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;
+
+        // No methods collected
+    }
+}`;
         
         downloadFile(`${pageClassName}.cs`, content);
     });
@@ -1715,15 +1795,69 @@ function downloadAllAsZip() {
         const locators = filterDuplicateLocators(result.collectedLocators || []);
         const elementClassName = `${cleanActionName}Element`;
         files[`${elementClassName}.cs`] = locators.length
-            ? `public static class ${elementClassName} {\n${locators.map(l => '    ' + l).join('\n')}\n}`
-            : `public static class ${elementClassName} {\n    // No locators collected\n}`;
+            ? `using System;
+using OpenQA.Selenium;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Elements
+{
+    public static class ${elementClassName}
+    {
+${locators.map(l => '        ' + l).join('\n')}
+    }
+}`
+            : `using System;
+using OpenQA.Selenium;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Elements
+{
+    public static class ${elementClassName}
+    {
+        // No locators collected
+    }
+}`;
         
         // Page file
         const methods = filterDuplicateStrings(result.collectedMethods || []);
         const pageClassName = `${cleanActionName}Page`;
         files[`${pageClassName}.cs`] = methods.length
-            ? `public static class ${pageClassName}(IWebDriver driver) {\n    public IWebDriver Driver => driver;\n\n    public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;\n\n${methods.map(m => '    ' + m).join('\n')}\n}`
-            : `public static class ${pageClassName}(IWebDriver driver) {\n    public IWebDriver Driver => driver;\n\n    public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;\n\n    // No methods collected\n}`;
+            ? `using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenQA.Selenium;
+using UMS.UI.Test.ERP.Areas.YourMenugroup.Elements;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Pages
+{
+    public static class ${pageClassName}(IWebDriver driver)
+    {
+        public IWebDriver Driver => driver;
+
+        public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;
+
+${methods.map(m => '        ' + m).join('\n')}
+    }
+}`
+            : `using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenQA.Selenium;
+using UMS.UI.Test.ERP.Areas.YourMenugroup.Elements;
+
+namespace UMS.UI.Test.ERP.Areas.YourMenugroup.Pages
+{
+    public static class ${pageClassName}(IWebDriver driver)
+    {
+        public IWebDriver Driver => driver;
+
+        public IJavaScriptExecutor Js => (IJavaScriptExecutor)driver;
+
+        // No methods collected
+    }
+}`;
         
         // Step file
         const stepFileCode = document.getElementById('stepFileCode');
